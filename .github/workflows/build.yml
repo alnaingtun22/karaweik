@@ -89,6 +89,8 @@ jobs:
           }
           EOF
           sed -i 's#</application>#<activity android:name="kw.ImportActivity" android:exported="true" android:label="အသံထည့်ရန်"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application>#' android/app/src/main/AndroidManifest.xml
+      - run: |
+          sed -i 's/(?U)//g' packages/nara_engine/android/src/main/kotlin/dev/amkyaw/nara/core/*.kt
       - run: flutter pub get
       - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
       - uses: actions/upload-artifact@v4
