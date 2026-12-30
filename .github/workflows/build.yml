@@ -16,6 +16,12 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            echo 'android { buildTypes { getByName("release") { isMinifyEnabled = false; isShrinkResources = false } } }' >> android/app/build.gradle.kts
+          else
+            echo 'android { buildTypes { release { minifyEnabled false; shrinkResources false } } }' >> android/app/build.gradle
+          fi
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
