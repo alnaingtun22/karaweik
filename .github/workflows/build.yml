@@ -9,6 +9,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: amkyawdev/mm-tts-app
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: karaweik-keystore
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,7 +27,7 @@ jobs:
             echo 'android { buildTypes { release { minifyEnabled false; shrinkResources false } } }' >> android/app/build.gradle
           fi
       - run: flutter pub get
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
           name: karaweik-apk
