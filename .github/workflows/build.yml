@@ -26,6 +26,69 @@ jobs:
           else
             echo 'android { buildTypes { release { minifyEnabled false; shrinkResources false } } }' >> android/app/build.gradle
           fi
+      - run: |
+          mkdir -p android/app/src/main/kotlin/kw
+          cat > android/app/src/main/kotlin/kw/ImportActivity.kt <<'EOF'
+          package kw
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.net.Uri
+          import android.os.Bundle
+          import android.provider.OpenableColumns
+          import android.widget.TextView
+          import java.io.File
+
+          class ImportActivity : Activity() {
+              override fun onCreate(b: Bundle?) {
+                  super.onCreate(b)
+                  val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                      .addCategory(Intent.CATEGORY_OPENABLE)
+                      .setType("*/*")
+                      .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                  startActivityForResult(i, 1)
+              }
+
+              override fun onActivityResult(q: Int, r: Int, d: Intent?) {
+                  val clip = d?.clipData
+                  val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri }
+                             else listOfNotNull(d?.data)
+                  val files = uris.associateBy { name(it) }
+                  val need = listOf("encoder.onnx", "decoder.onnx", "voice.json")
+                  val t = TextView(this)
+                  t.textSize = 20f
+                  t.setPadding(48, 200, 48, 48)
+                  setContentView(t)
+                  if (!files.keys.containsAll(need)) {
+                      t.text = "ဖိုင် ၃ ခုလုံး ရွေးပါ။ ပိတ်ပြီး ပြန်ဖွင့်ပါ။"
+                      return
+                  }
+                  t.text = "ထည့်နေပါတယ်..."
+                  Thread {
+                      val msg = try {
+                          val dir = File(filesDir, "nara/voices/thazin")
+                          dir.mkdirs()
+                          for (n in need) {
+                              val tmp = File(dir, "$n.tmp")
+                              contentResolver.openInputStream(files[n]!!)!!.use { src ->
+                                  tmp.outputStream().use { src.copyTo(it) }
+                              }
+                              check(tmp.renameTo(File(dir, n)))
+                          }
+                          "ပြီးပါပြီ။ TTS app ကို ဖွင့်ပါ။"
+                      } catch (e: Exception) {
+                          "မအောင်မြင်ပါ: $e"
+                      }
+                      runOnUiThread { t.text = msg }
+                  }.start()
+              }
+
+              private fun name(u: Uri): String =
+                  contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                      ?.use { if (it.moveToFirst()) it.getString(0) else "" } ?: ""
+          }
+          EOF
+          sed -i 's#</application>#<activity android:name="kw.ImportActivity" android:exported="true" android:label="အသံထည့်ရန်"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application>#' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
       - uses: actions/upload-artifact@v4
